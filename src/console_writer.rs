@@ -19,7 +19,6 @@ use crate::fl;
 use crate::misc::Message;
 use crate::profile::Profile;
 
-use comfy_table::modifiers::UTF8_ROUND_CORNERS;
 use comfy_table::presets::UTF8_FULL;
 use comfy_table::{ContentArrangement, Table};
 
@@ -72,12 +71,10 @@ pub fn handle_arguments_listing(data: &Data, args: &crate::args::Args) {
         let pci_devices = &data.pci_devices;
         let usb_devices = &data.usb_devices;
         if args.detail {
-            let pci_has_profiles = pci_devices
-                .iter()
-                .any(|device| !device.get_available_profiles().is_empty());
-            let usb_has_profiles = usb_devices
-                .iter()
-                .any(|device| !device.get_available_profiles().is_empty());
+            let pci_has_profiles =
+                pci_devices.iter().any(|device| !device.get_available_profiles().is_empty());
+            let usb_has_profiles =
+                usb_devices.iter().any(|device| !device.get_available_profiles().is_empty());
 
             if pci_has_profiles {
                 crate::device_misc::print_available_profiles_in_detail("PCI", pci_devices);
@@ -141,8 +138,7 @@ pub fn list_profile_packages(profile: &Profile) {
     } else {
         let mut table = Table::new();
         table
-            .load_preset(UTF8_FULL)
-            .apply_modifier(UTF8_ROUND_CORNERS)
+            .load_style(UTF8_FULL.with_rounded_corners())
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(vec![&fl!("packages-header")]);
 
@@ -156,8 +152,7 @@ pub fn list_profile_packages(profile: &Profile) {
     if !profile.conditional_packages.is_empty() {
         let mut table = Table::new();
         table
-            .load_preset(UTF8_FULL)
-            .apply_modifier(UTF8_ROUND_CORNERS)
+            .load_style(UTF8_FULL.with_rounded_corners())
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(vec![&fl!("conditional-packages-header")]);
 
@@ -175,8 +170,7 @@ pub fn list_profiles(profiles: &[Profile], header_msg: &str) {
 
     let mut table = Table::new();
     table
-        .load_preset(UTF8_FULL)
-        .apply_modifier(UTF8_ROUND_CORNERS)
+        .load_style(UTF8_FULL.with_rounded_corners())
         .set_content_arrangement(ContentArrangement::Dynamic)
         .set_header(vec![&fl!("name-header"), &fl!("priority-header")]);
 
@@ -227,4 +221,5 @@ macro_rules! print_warn_msg {
         log::warn!("{}", fl!($message_id, $($args), *));
     }};
 }
-pub(crate) use {print_error_msg, print_warn_msg};
+pub(crate) use print_error_msg;
+pub(crate) use print_warn_msg;

@@ -67,6 +67,13 @@ local function split(str)
     return t
 end
 
+---Quote a string for safe interpolation into a shell command.
+---@param s string
+---@return string
+local function shell_quote(s)
+    return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
 ---@param args string[]
 ---@return table<string, integer>
 local function get_opts(args)
@@ -87,7 +94,7 @@ end
 ---@param package_name string
 ---@return boolean
 local function is_installed(package_name)
-    local handle = io.popen("/bin/pacman -Qi " .. package_name)
+    local handle = io.popen("/bin/pacman -Qi " .. shell_quote(package_name))
 
     if handle then
         ---@type string?
@@ -193,7 +200,7 @@ end
 local function remove(packages)
     local pkgs = ""
     for _, pkg in ipairs(split(packages)) do
-        if is_installed(pkg) and (pkg ~= "mesa" or pkg ~= "lib32-mesa") then
+        if is_installed(pkg) and (pkg ~= "mesa" and pkg ~= "lib32-mesa") then
             pkgs = pkgs .. " " .. pkg
         end
     end
@@ -280,25 +287,25 @@ local function parse_profiles(path)
             }
         else
             if profile then
-                if not profiles[profile].packages then
+                if not profiles[profile].packages and not captured_hook then
                     profiles[profile].packages = line:match(packages_pattern)
+                end
+
+                local hooks = profiles[profile]["hooks"]
+                if captured_hook == nil then
+                    for hook in pairs(hooks) do
+                        local hook_pattern = '^' .. escape_pattern(hook) .. '%s*=%s*"""'
+                        if line:match(hook_pattern) then
+                            captured_hook = hook
+                        end
+                    end
                 else
-                    local hooks = profiles[profile]["hooks"]
-                    if captured_hook == nil then
-                        for hook in pairs(hooks) do
-                            local hook_pattern = '^' .. escape_pattern(hook) .. '%s*=%s*"""'
-                            if line:match(hook_pattern) then
-                                captured_hook = hook
-                            end
-                        end
+                    local hook_end = line:match('(.*)"""')
+                    if hook_end then
+                        hooks[captured_hook] = hooks[captured_hook] .. hook_end
+                        captured_hook = nil
                     else
-                        local hook_end = line:match('(.*)"""')
-                        if hook_end then
-                            hooks[captured_hook] = hooks[captured_hook] .. hook_end
-                            captured_hook = nil
-                        else
-                            hooks[captured_hook] = hooks[captured_hook] .. line .. "\n"
-                        end
+                        hooks[captured_hook] = hooks[captured_hook] .. line .. "\n"
                     end
                 end
             end
@@ -460,7 +467,8 @@ end
 if _TEST then -- luacheck: ignore
     return {
         get_profile = get_profile,
-        parse_profiles = parse_profiles
+        parse_profiles = parse_profiles,
+        shell_quote = shell_quote
     }
 else
     main()
